@@ -4,6 +4,7 @@
 // Contrato de retorno padrão para qualquer extrator:
 // {
 //   titulo: string,
+//   tituloAlternativo: string,
 //   autor: string,
 //   autorUrl: string,
 //   capa: string,
@@ -70,6 +71,7 @@ window.MangaVaultExtractors = {
       domainKey,
       data: {
         titulo: (customResult.titulo || fallbackResult.titulo || '').trim(),
+        tituloAlternativo: (customResult.tituloAlternativo || fallbackResult.tituloAlternativo || '').trim(),
         autor: (customResult.autor || fallbackResult.autor || '').trim(),
         autorUrl: (customResult.autorUrl || fallbackResult.autorUrl || '').trim(),
         capa: (customResult.capa || fallbackResult.capa || '').trim(),
@@ -86,6 +88,7 @@ window.MangaVaultExtractors = {
     'bakai.org': function (doc, baseUrl) {
       const result = {
         titulo: '',
+        tituloAlternativo: '',
         autor: '',
         autorUrl: '',
         capa: '',
@@ -139,6 +142,110 @@ window.MangaVaultExtractors = {
       }
 
       return result;
+    },
+
+    'hentaiteca.net': function (doc, baseUrl) {
+      const result = {
+        titulo: '',
+        tituloAlternativo: '',
+        autor: '',
+        autorUrl: '',
+        capa: '',
+        sinopse: '',
+        tags: []
+      };
+
+      // 1. Título Principal (.post-title h1)
+      const h1El = doc.querySelector('.post-title h1');
+      if (h1El) {
+        // Remove eventuais badges/spans internos caso existam
+        const clone = h1El.cloneNode(true);
+        clone.querySelectorAll('span.manga-title-badges').forEach(el => el.remove());
+        result.titulo = clone.textContent.trim();
+      }
+
+      // 2. Metadados da tabela Madara (.post-content_item)
+      let authorName = '';
+      let authorLink = '';
+      let artistName = '';
+      let artistLink = '';
+
+      doc.querySelectorAll('.post-content_item').forEach(item => {
+        const heading = item.querySelector('.summary-heading')?.textContent.trim().toLowerCase() || '';
+        const contentEl = item.querySelector('.summary-content');
+        if (!contentEl) return;
+
+        // Nomes Alternativos
+        if (heading.includes('alternativo') || heading.includes('alternative')) {
+          const altRaw = contentEl.textContent.trim();
+          if (altRaw && altRaw.toLowerCase() !== 'updating' && altRaw.toLowerCase() !== 'n/a') {
+            result.tituloAlternativo = altRaw;
+          }
+        }
+
+        // Autor(es)
+        if (heading.includes('autor') || heading.includes('author')) {
+          const link = contentEl.querySelector('.author-content a, a');
+          if (link) {
+            authorName = link.textContent.trim();
+            authorLink = window.MangaVaultExtractors.resolveUrl(link.getAttribute('href'), baseUrl);
+          } else {
+            authorName = contentEl.textContent.trim();
+          }
+        }
+
+        // Artista(s)
+        if (heading.includes('artista') || heading.includes('artist')) {
+          const link = contentEl.querySelector('.artist-content a, a');
+          if (link) {
+            artistName = link.textContent.trim();
+            artistLink = window.MangaVaultExtractors.resolveUrl(link.getAttribute('href'), baseUrl);
+          } else {
+            artistName = contentEl.textContent.trim();
+          }
+        }
+      });
+
+      // Combina Autor e Artista se ambos existirem e forem diferentes
+      if (authorName && artistName && authorName.toLowerCase() !== artistName.toLowerCase()) {
+        result.autor = `${authorName} (Autor), ${artistName} (Artista)`;
+        result.autorUrl = authorLink || artistLink;
+      } else {
+        result.autor = authorName || artistName;
+        result.autorUrl = authorLink || artistLink;
+      }
+
+      // 3. Gêneros e Tags (.genres-content a e .tags-content a)
+      doc.querySelectorAll('.genres-content a, .tags-content a').forEach(link => {
+        const text = link.textContent.trim();
+        if (text) result.tags.push(text);
+      });
+
+      // 4. Imagem de Capa (prioriza og:image em alta resolução ou remove sufixo -193x278 da miniatura)
+      const ogImg = doc.querySelector('meta[property="og:image"]')?.getAttribute('content');
+      const thumbImg = doc.querySelector('.summary_image img');
+      let rawCover = ogImg || thumbImg?.getAttribute('data-src') || thumbImg?.getAttribute('src') || '';
+      if (rawCover) {
+        rawCover = rawCover.replace(/-\d+x\d+(?=\.[a-zA-Z0-9]+$)/, '');
+        result.capa = window.MangaVaultExtractors.resolveUrl(rawCover, baseUrl);
+      }
+
+      // 5. Sinopse (ignora o primeiro parágrafo automático de SEO e pega a sinopse real)
+      const summaryBox = doc.querySelector('.description-summary .summary__content');
+      if (summaryBox) {
+        const paragraphs = Array.from(summaryBox.querySelectorAll('p'))
+          .map(p => p.textContent.trim())
+          .filter(Boolean);
+
+        // Filtra o texto padrão de SEO do site ("Leia ... em português no Hentai Teca...")
+        const cleanParagraphs = paragraphs.filter(
+          p => !/^leia\s+.+\s+no\s+hentai\s+teca/i.test(p) && !/ler\s+online\s+em\s+portugu[eê]s/i.test(p)
+        );
+
+        result.sinopse = (cleanParagraphs.length > 0 ? cleanParagraphs : paragraphs).join('\n\n');
+      }
+
+      return result;
     }
   },
 
@@ -148,6 +255,7 @@ window.MangaVaultExtractors = {
   defaultExtractor(doc, baseUrl) {
     const result = {
       titulo: '',
+      tituloAlternativo: '',
       autor: '',
       autorUrl: '',
       capa: '',
