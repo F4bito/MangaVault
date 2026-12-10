@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MangaVault - Biblioteca de Manhwas</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: { extend: { colors: { brand: { 500: '#8b5cf6', 600: '#7c3aed', 700: '#6d28d9' } } } }
+    }
+  </script>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen font-sans pb-12">
+  <div class="max-w-6xl mx-auto px-4 py-6">
+    
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row justify-between items-center gap-4 mb-6 border-b border-gray-800 pb-4">
+      <div class="flex items-center gap-3">
+        <i class="fa-solid font-bold text-3xl text-brand-500 fa-book-open"></i>
+        <div>
+          <h1 class="text-2xl font-bold bg-gradient-to-r from-brand-500 to-purple-400 bg-clip-text text-transparent">MangaVault</h1>
+          <p class="text-[10px] text-gray-500">Organizador Pessoal de Mídias & Links</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <a href="cadastrar.html?type=manhwa" class="px-3.5 py-1.5 text-xs bg-brand-600 hover:bg-brand-700 text-white font-medium rounded-lg transition flex items-center gap-1.5 shadow">
+          <i class="fa-solid fa-plus"></i> Novo Manhwa
+        </a>
+        <a href="cadastrar.html?type=manhwa&queue=1" class="px-3 py-1.5 text-xs bg-amber-950/60 hover:bg-amber-900/70 text-amber-300 rounded-lg transition border border-amber-800/60 flex items-center gap-1.5">
+          <i class="fa-solid fa-bolt"></i> Fila Rápida (<span id="pendingCount">0</span>)
+        </a>
+        <button onclick="MangaVault.exportBackup()" class="px-3 py-1.5 text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg transition border border-gray-700 flex items-center gap-1.5">
+          <i class="fa-solid fa-download"></i> Exportar
+        </button>
+        <label class="px-3 py-1.5 text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg transition border border-gray-700 cursor-pointer flex items-center gap-1.5">
+          <i class="fa-solid fa-upload"></i> Importar
+          <input type="file" accept=".json" onchange="MangaVault.importBackup(event, renderLibrary)" class="hidden" />
+        </label>
+      </div>
+    </header>
+
+    <!-- Navigation Bar -->
+    <nav class="flex border-b border-gray-800 mb-6 gap-2 text-sm font-medium overflow-x-auto">
+      <a href="index.html" class="py-2 px-4 text-gray-400 hover:text-gray-200 flex items-center gap-2 transition whitespace-nowrap">
+        <i class="fa-solid fa-book"></i> Mangás & One-Shots
+      </a>
+      <a href="manhwas.html" class="py-2 px-4 border-b-2 border-brand-500 text-brand-400 flex items-center gap-2 whitespace-nowrap">
+        <i class="fa-solid fa-scroll"></i> Manhwas
+      </a>
+      <a href="cadastrar.html?type=manhwa" class="py-2 px-4 text-gray-400 hover:text-gray-200 flex items-center gap-2 transition whitespace-nowrap">
+        <i class="fa-solid fa-plus-circle"></i> Cadastrar
+      </a>
+      <button onclick="MangaVault.toast('Aba de Séries será ativada em breve!', 'info')" class="py-2 px-4 text-gray-500 hover:text-gray-300 flex items-center gap-2 transition whitespace-nowrap">
+        <i class="fa-solid fa-tv"></i> Séries (Em breve)
+      </button>
+      <button onclick="MangaVault.toast('Aba de Links Gerais será ativada em breve!', 'info')" class="py-2 px-4 text-gray-500 hover:text-gray-300 flex items-center gap-2 transition whitespace-nowrap">
+        <i class="fa-solid fa-link"></i> Links Gerais (Em breve)
+      </button>
+    </nav>
+
+    <!-- Search & Filters -->
+    <section class="mb-6 space-y-4">
+      <div class="flex flex-col sm:flex-row gap-3">
+        <div class="relative flex-1">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-gray-500 text-sm"></i>
+          <input type="text" id="searchInput" oninput="renderLibrary()" placeholder="Buscar manhwa por título original, título PT, autor, cena favorita ou tag..." class="w-full pl-9 pr-4 py-2.5 bg-gray-900 border border-gray-800 rounded-xl text-sm focus:outline-none focus:border-brand-500 text-gray-200" />
+        </div>
+        <select id="statusFilter" onchange="renderLibrary()" class="bg-gray-900 border border-gray-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-brand-500 text-gray-200">
+          <option value="Todos">Todos os Status</option>
+          <option value="Favoritos">⭐ Apenas Favoritos</option>
+          <option value="Pendentes">⚠️ Pendentes de Dados</option>
+          <option value="Lendo">Lendo</option>
+          <option value="Quero Ler">Quero Ler</option>
+          <option value="Lido">Lido / Finalizado</option>
+          <option value="Pausado">Pausado</option>
+        </select>
+      </div>
+      
+      <div id="activeTagFilter" class="hidden items-center gap-2 text-xs bg-brand-900/30 border border-brand-800 text-brand-300 px-3 py-1.5 rounded-lg w-fit">
+        <span>Filtrando por tag: <strong id="selectedTagName"></strong></span>
+        <button onclick="clearTagFilter()" class="hover:text-white ml-2"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+    </section>
+
+    <!-- Library Grid -->
+    <main id="libraryGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"></main>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="hidden text-center py-16 bg-gray-900/50 border border-gray-800/50 rounded-2xl">
+      <i class="fa-solid fa-scroll text-4xl text-gray-600 mb-3"></i>
+      <p class="text-gray-400 text-sm mb-4">Nenhum manhwa cadastrado ainda.</p>
+      <a href="cadastrar.html?type=manhwa" class="inline-flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-medium rounded-lg transition">
+        <i class="fa-solid fa-plus"></i> Cadastrar Primeiro Manhwa
+      </a>
+    </div>
+  </div>
+
+  <!-- Modal Expandido -->
+  <div id="cardModal" onclick="closeCardModal()" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="bg-gray-900 border border-gray-800 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    let selectedTag = '';
+
+    function toggleFavorite(id) {
+      const store = MangaVault.loadStore();
+      const item = store.data.manhwas.find(m => m.id === id);
+      if (!item) return;
+      item.favorite = !item.favorite;
+      MangaVault.saveStore(store);
+      renderLibrary();
+      MangaVault.toast(item.favorite ? 'Adicionado aos favoritos' : 'Removido dos favoritos', 'info');
+    }
+
+    // Incrementa +1 no capítulo onde parou sem precisar abrir a edição
+    function incrementChapter(id, refreshModal = false) {
+      const store = MangaVault.loadStore();
+      const item = store.data.manhwas.find(m => m.id === id);
+      if (!item) return;
+
+      const current = String(item.lastChapter || '').trim();
+      const numMatch = current.match(/(\d+(?:\.\d+)?)/);
+      if (numMatch) {
+        const nextNum = parseFloat(numMatch[1]) + 1;
+        item.lastChapter = current.replace(numMatch[1], String(nextNum));
+      } else {
+        item.lastChapter = 'Cap. 1';
+      }
+
+      MangaVault.saveStore(store);
+      renderLibrary();
+      if (refreshModal) openCardModal(id);
+      MangaVault.toast(`Progresso atualizado: ${item.lastChapter}`, 'success');
+    }
+
+    function openCardModal(id) {
+      const store = MangaVault.loadStore();
+      const item = store.data.manhwas.find(m => m.id === id);
+      if (!item) return;
+
+      const coverUrl = item.cover || 'https://via.placeholder.com/300x420/111827/9CA3AF?text=Sem+Capa';
+      const authorHtml = item.authorUrl
+        ? `<a href="${item.authorUrl}" target="_blank" rel="noopener noreferrer" class="text-brand-400 hover:text-brand-300 underline inline-flex items-center gap-1">
+             ${item.author || 'Login Necessário'} <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+           </a>`
+        : `<span class="text-gray-200">${item.author || 'Login Necessário'}</span>`;
+
+      const favChapters = Array.isArray(item.favoriteChapters) ? item.favoriteChapters : [];
+      const favChaptersHtml = favChapters.length > 0 ? `
+        <div class="pt-2">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[10px] uppercase tracking-wider text-amber-400 font-semibold">
+              <i class="fa-solid fa-bookmark mr-1"></i> Capítulos Favoritos / Cenas Marcantes (${favChapters.length})
+            </span>
+            <a href="cadastrar.html?type=manhwa&edit=${item.id}" class="text-[11px] text-brand-400 hover:underline">+ Gerenciar</a>
+          </div>
+          <div class="space-y-2">
+            ${favChapters.map(fc => `
+              <div class="p-2.5 bg-gray-950 border border-gray-800 rounded-xl flex items-start justify-between gap-3">
+                <div>
+                  <span class="text-xs font-semibold text-amber-300">${fc.chapter || 'Capítulo'}</span>
+                  ${fc.note ? `<p class="text-xs text-gray-300 mt-0.5">${fc.note}</p>` : ''}
+                </div>
+                ${fc.url ? `
+                  <a href="${fc.url}" target="_blank" rel="noopener noreferrer" class="shrink-0 px-2.5 py-1 bg-brand-950 hover:bg-brand-900 text-brand-300 border border-brand-800/70 rounded-lg text-[11px] flex items-center gap-1 transition">
+                    Ir <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
+                  </a>
+                ` : ''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : '';
+
+      document.getElementById('modalContent').innerHTML = `
+        <div class="p-5 sm:p-6">
+          <div class="flex justify-between items-start gap-4 mb-4">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-brand-950 text-brand-300 border border-brand-800">
+                ${item.status}
+              </span>
+              ${item.source ? `<span class="text-xs px-2.5 py-1 rounded-full bg-gray-800 text-gray-300">${item.source}</span>` : ''}
+            </div>
+            <button onclick="closeCardModal()" class="text-gray-400 hover:text-white p-1.5 rounded-lg bg-gray-800/70 hover:bg-gray-800 transition">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-5">
+            <div class="w-40 sm:w-48 mx-auto sm:mx-0 shrink-0 aspect-[3/4] rounded-xl overflow-hidden bg-gray-950 border border-gray-800">
+              <img src="${coverUrl}" alt="${item.title}" class="w-full h-full object-cover" onerror="this.src='https://via.placeholder.com/300x420/111827/9CA3AF?text=Sem+Capa'" />
+            </div>
+
+            <div class="flex-1 space-y-3">
+              <div>
+                <span class="text-[10px] uppercase tracking-wider text-gray-500">Título Original</span>
+                <h2 class="text-lg sm:text-xl font-bold text-gray-100 leading-snug">${item.title}</h2>
+              </div>
+
+              ${item.altTitle ? `
+                <div class="bg-brand-950/30 border border-brand-900/50 rounded-lg px-3 py-2">
+                  <span class="text-[10px] uppercase tracking-wider text-brand-400 block">Título Alternativo (PT-BR)</span>
+                  <p class="text-sm font-medium text-brand-200">${item.altTitle}</p>
+                </div>
+              ` : ''}
+
+              <!-- Barra de Onde Parei -->
+              <div class="bg-emerald-950/30 border border-emerald-800/50 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <span class="text-[10px] uppercase tracking-wider text-emerald-400 block">Onde Parei</span>
+                  <span class="text-sm font-bold text-emerald-200">${item.lastChapter || 'Não iniciado'}</span>
+                </div>
+                <button onclick="incrementChapter('${item.id}', true)" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg text-xs font-medium transition flex items-center gap-1">
+                  <i class="fa-solid fa-plus text-[10px]"></i> Avançar +1
+                </button>
+              </div>
+
+              <div class="text-sm text-gray-400 flex items-center gap-2">
+                <i class="fa-solid fa-user text-gray-500"></i>
+                <span>Autor: ${authorHtml}</span>
+              </div>
+
+              <div>
+                <span class="text-[10px] uppercase tracking-wider text-gray-500 block mb-1">Sinopse / Anotações</span>
+                <p class="text-xs sm:text-sm text-gray-300 bg-gray-950/70 p-3 rounded-xl border border-gray-800 whitespace-pre-line">
+                  ${item.synopsis || 'Nenhuma sinopse ou anotação registrada.'}
+                </p>
+              </div>
+
+              ${favChaptersHtml}
+
+              ${item.tags && item.tags.length > 0 ? `
+                <div>
+                  <span class="text-[10px] uppercase tracking-wider text-gray-500 block mb-1.5">Tags</span>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${item.tags.map(t => `
+                      <button onclick="filterByTag('${t}'); closeCardModal();" class="text-xs bg-gray-800 hover:bg-brand-950 hover:text-brand-300 text-gray-300 px-2.5 py-1 rounded-md transition">
+                        #${t}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 mt-6 pt-4 border-t border-gray-800">
+            <a href="${item.url}" target="_blank" rel="noopener noreferrer" class="flex-1 min-w-[120px] text-center py-2.5 px-4 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-sm font-medium transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i> Abrir Manhwa
+            </a>
+            <button onclick="toggleFavorite('${item.id}'); openCardModal('${item.id}');" class="px-4 py-2.5 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-xl text-sm transition flex items-center gap-1.5">
+              <i class="fa-solid fa-star ${item.favorite ? 'text-yellow-400' : 'text-gray-400'}"></i> ${item.favorite ? 'Favorito' : 'Favoritar'}
+            </button>
+            <a href="cadastrar.html?type=manhwa&edit=${item.id}" class="px-4 py-2.5 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-xl text-sm transition flex items-center gap-1.5">
+              <i class="fa-solid fa-pen"></i> Editar
+            </a>
+            <button id="deleteTriggerBtn" onclick="promptDeleteInModal()" class="px-4 py-2.5 bg-gray-800 hover:bg-red-950/70 text-gray-400 hover:text-red-300 border border-transparent hover:border-red-800/60 rounded-xl text-sm transition flex items-center gap-1.5">
+              <i class="fa-solid fa-trash"></i> Excluir
+            </button>
+          </div>
+
+          <div id="deleteConfirmBar" class="hidden mt-3 p-3 bg-red-950/50 border border-red-800/70 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3">
+            <span class="text-xs text-red-200 flex items-center gap-2">
+              <i class="fa-solid fa-triangle-exclamation text-red-400"></i>
+              Tem certeza que deseja excluir este manhwa permanentemente?
+            </span>
+            <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+              <button onclick="cancelDeleteInModal()" class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-lg text-xs transition">Cancelar</button>
+              <button onclick="confirmDeleteManhwa('${item.id}')" class="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg text-xs transition flex items-center gap-1">
+                <i class="fa-solid fa-trash"></i> Sim, Excluir
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('cardModal').classList.remove('hidden');
+    }
+
+    function promptDeleteInModal() {
+      document.getElementById('deleteTriggerBtn')?.classList.add('hidden');
+      document.getElementById('deleteConfirmBar')?.classList.remove('hidden');
+    }
+
+    function cancelDeleteInModal() {
+      document.getElementById('deleteConfirmBar')?.classList.add('hidden');
+      document.getElementById('deleteTriggerBtn')?.classList.remove('hidden');
+    }
+
+    function confirmDeleteManhwa(id) {
+      const store = MangaVault.loadStore();
+      store.data.manhwas = store.data.manhwas.filter(m => m.id !== id);
+      MangaVault.saveStore(store);
+      closeCardModal();
+      renderLibrary();
+      MangaVault.toast('Manhwa excluído da biblioteca.', 'info');
+    }
+
+    function closeCardModal() {
+      document.getElementById('cardModal').classList.add('hidden');
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') closeCardModal();
+    });
+
+    function filterByTag(tag) {
+      selectedTag = tag;
+      document.getElementById('selectedTagName').innerText = tag;
+      document.getElementById('activeTagFilter').classList.remove('hidden');
+      document.getElementById('activeTagFilter').classList.add('flex');
+      renderLibrary();
+    }
+
+    function clearTagFilter() {
+      selectedTag = '';
+      document.getElementById('activeTagFilter').classList.add('hidden');
+      document.getElementById('activeTagFilter').classList.remove('flex');
+      renderLibrary();
+    }
+
+    function renderLibrary() {
+      const store = MangaVault.loadStore();
+      const library = store.data.manhwas;
+      const grid = document.getElementById('libraryGrid');
+      const emptyState = document.getElementById('emptyState');
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      const statusFilter = document.getElementById('statusFilter').value;
+
+      document.getElementById('pendingCount').innerText = library.filter(MangaVault.isItemPending).length;
+      grid.innerHTML = '';
+
+      const filtered = library.filter(item => {
+        const favNotes = (item.favoriteChapters || []).map(fc => `${fc.chapter} ${fc.note}`).join(' ').toLowerCase();
+        const matchesSearch =
+          item.title.toLowerCase().includes(search) ||
+          (item.altTitle && item.altTitle.toLowerCase().includes(search)) ||
+          (item.author && item.author.toLowerCase().includes(search)) ||
+          (item.synopsis && item.synopsis.toLowerCase().includes(search)) ||
+          favNotes.includes(search) ||
+          (item.tags && item.tags.some(t => t.toLowerCase().includes(search)));
+
+        let matchesStatus = true;
+        if (statusFilter === 'Favoritos') matchesStatus = !!item.favorite;
+        else if (statusFilter === 'Pendentes') matchesStatus = MangaVault.isItemPending(item);
+        else if (statusFilter !== 'Todos') matchesStatus = item.status === statusFilter;
+
+        const matchesTag = !selectedTag || (item.tags && item.tags.includes(selectedTag));
+        return matchesSearch && matchesStatus && matchesTag;
+      });
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      filtered.forEach(item => {
+        const coverUrl = item.cover || 'https://via.placeholder.com/300x420/111827/9CA3AF?text=Sem+Capa';
+        const pending = MangaVault.isItemPending(item);
+        const favChapCount = Array.isArray(item.favoriteChapters) ? item.favoriteChapters.length : 0;
+
+        const card = document.createElement('div');
+        card.className = `bg-gray-900 border ${item.favorite ? 'border-yellow-500/50' : 'border-gray-800'} rounded-xl overflow-hidden shadow-lg flex flex-col justify-between hover:border-gray-700 transition`;
+        card.innerHTML = `
+          <div>
+            <div onclick="openCardModal('${item.id}')" class="relative aspect-[3/4] overflow-hidden bg-gray-950 cursor-pointer group">
+              <img src="${coverUrl}" alt="${item.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" onerror="this.src='https://via.placeholder.com/300x420/111827/9CA3AF?text=Sem+Capa'" />
+              
+              <button onclick="event.stopPropagation(); toggleFavorite('${item.id}');" title="Favoritar" class="absolute top-2 left-2 w-7 h-7 rounded-full bg-gray-950/80 backdrop-blur-sm border border-gray-700 flex items-center justify-center transition hover:scale-110">
+                <i class="fa-solid fa-star text-xs ${item.favorite ? 'text-yellow-400' : 'text-gray-500'}"></i>
+              </button>
+
+              <div class="absolute top-2 right-2 flex items-center gap-1">
+                ${pending ? `<span title="Pendente de dados" class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-950/90 text-amber-300 border border-amber-700/70"><i class="fa-solid fa-triangle-exclamation"></i></span>` : ''}
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-950/80 text-brand-300 backdrop-blur-sm border border-gray-700">
+                  ${item.status}
+                </span>
+              </div>
+
+              <div class="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1">
+                ${item.lastChapter ? `
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-950/90 text-emerald-200 border border-emerald-700/70 backdrop-blur-sm truncate">
+                    ${item.lastChapter}
+                  </span>
+                ` : '<span></span>'}
+                ${favChapCount > 0 ? `
+                  <span title="Capítulos favoritos marcados" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-amber-950/90 text-amber-300 border border-amber-700/70 backdrop-blur-sm shrink-0">
+                    <i class="fa-solid fa-bookmark text-[9px]"></i> ${favChapCount}
+                  </span>
+                ` : ''}
+              </div>
+            </div>
+            
+            <div class="p-3">
+              <h3 onclick="openCardModal('${item.id}')" class="font-semibold text-sm line-clamp-1 text-gray-100 hover:text-brand-400 cursor-pointer transition" title="${item.title}">${item.title}</h3>
+              ${item.altTitle ? `<p class="text-[11px] text-brand-300/90 line-clamp-1 mt-0.5" title="${item.altTitle}">${item.altTitle}</p>` : ''}
+              
+              <p class="text-[11px] text-gray-400 mt-0.5">
+                <i class="fa-solid fa-user text-[10px]"></i> 
+                ${item.authorUrl 
+                  ? `<a href="${item.authorUrl}" target="_blank" rel="noopener noreferrer" class="text-brand-400 hover:underline">${item.author || 'Login Necessário'}</a>` 
+                  : (item.author || 'Login Necessário')}
+              </p>
+              
+              ${item.synopsis ? `<p class="text-[11px] text-gray-500 line-clamp-2 mt-1.5">${item.synopsis}</p>` : ''}
+
+              <div class="flex flex-wrap gap-1 mt-2">
+                ${item.tags ? item.tags.map(t => `
+                  <button onclick="filterByTag('${t}')" class="text-[10px] bg-gray-800 hover:bg-brand-950 hover:text-brand-300 text-gray-400 px-2 py-0.5 rounded transition">
+                    #${t}
+                  </button>
+                `).join('') : ''}
+              </div>
+            </div>
+          </div>
+
+          <div class="p-3 pt-0 flex gap-1.5 border-t border-gray-800/50 mt-2">
+            <a href="${item.url}" target="_blank" rel="noopener noreferrer" class="flex-1 text-center py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded text-xs font-medium transition flex items-center justify-center gap-1">
+              <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Ler
+            </a>
+            <button onclick="incrementChapter('${item.id}')" title="Avançar +1 capítulo" class="px-2.5 py-1.5 bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-800/60 rounded text-xs font-semibold transition">
+              +1
+            </button>
+            <a href="cadastrar.html?type=manhwa&edit=${item.id}" title="Editar" class="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded text-xs transition flex items-center gap-1">
+              <i class="fa-solid fa-pen"></i>
+            </a>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const openId = params.get('open');
+    renderLibrary();
+    if (openId) openCardModal(openId);
+  </script>
+</body>
+</html>
