@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MangaVault - Cadastrar / Editar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: { extend: { colors: { brand: { 500: '#8b5cf6', 600: '#7c3aed', 700: '#6d28d9' } } } }
+    }
+  </script>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen font-sans pb-12">
+  <div class="max-w-5xl mx-auto px-4 py-6">
+    
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row justify-between items-center gap-4 mb-6 border-b border-gray-800 pb-4">
+      <div class="flex items-center gap-3">
+        <i class="fa-solid font-bold text-3xl text-brand-500 fa-book-open"></i>
+        <div>
+          <h1 class="text-2xl font-bold bg-gradient-to-r from-brand-500 to-purple-400 bg-clip-text text-transparent">MangaVault</h1>
+          <p class="text-[10px] text-gray-500">Organizador Pessoal de Mídias & Links</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="MangaVault.exportBackup()" class="px-3 py-1.5 text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg transition border border-gray-700 flex items-center gap-1.5">
+          <i class="fa-solid fa-download"></i> Exportar
+        </button>
+        <label class="px-3 py-1.5 text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg transition border border-gray-700 cursor-pointer flex items-center gap-1.5">
+          <i class="fa-solid fa-upload"></i> Importar
+          <input type="file" accept=".json" onchange="MangaVault.importBackup(event)" class="hidden" />
+        </label>
+      </div>
+    </header>
+
+    <!-- Navigation Bar -->
+    <nav class="flex border-b border-gray-800 mb-6 gap-2 text-sm font-medium overflow-x-auto">
+      <a href="index.html" class="py-2 px-4 text-gray-400 hover:text-gray-200 flex items-center gap-2 transition whitespace-nowrap">
+        <i class="fa-solid fa-book"></i> Mangás & One-Shots
+      </a>
+      <a href="manhwas.html" class="py-2 px-4 text-gray-400 hover:text-gray-200 flex items-center gap-2 transition whitespace-nowrap">
+        <i class="fa-solid fa-scroll"></i> Manhwas
+      </a>
+      <a href="cadastrar.html" class="py-2 px-4 border-b-2 border-brand-500 text-brand-400 flex items-center gap-2 whitespace-nowrap">
+        <i class="fa-solid fa-plus-circle"></i> Cadastrar
+      </a>
+      <button onclick="MangaVault.toast('Aba de Séries será ativada em breve!', 'info')" class="py-2 px-4 text-gray-500 hover:text-gray-300 flex items-center gap-2 transition whitespace-nowrap">
+        <i class="fa-solid fa-tv"></i> Séries (Em breve)
+      </button>
+      <button onclick="MangaVault.toast('Aba de Links Gerais será ativada em breve!', 'info')" class="py-2 px-4 text-gray-500 hover:text-gray-300 flex items-center gap-2 transition whitespace-nowrap">
+        <i class="fa-solid fa-link"></i> Links Gerais (Em breve)
+      </button>
+    </nav>
+
+    <!-- Banner Modo Fila Rápida -->
+    <div id="queueBanner" class="hidden bg-amber-950/40 border border-amber-700/60 rounded-xl p-3 mb-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div class="flex items-center gap-2 text-xs text-amber-200">
+        <i class="fa-solid fa-bolt text-amber-400"></i>
+        <span><strong>Modo Fila Rápida Ativo:</strong> Complete os dados pendentes e salve para avançar automaticamente.</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="skipQueueItem()" class="px-3 py-1 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded text-xs transition">
+          Pular <i class="fa-solid fa-forward-step ml-1"></i>
+        </button>
+        <a id="exitQueueLink" href="index.html" class="px-3 py-1 bg-red-950/70 hover:bg-red-900 text-red-200 rounded text-xs transition">
+          Sair da Fila
+        </a>
+      </div>
+    </div>
+
+    <!-- Form Container -->
+    <section class="bg-gray-900 border border-gray-800 rounded-2xl p-4 sm:p-6 shadow-xl">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5 pb-4 border-b border-gray-800">
+        <h2 id="formTitle" class="text-lg font-semibold text-brand-500 flex items-center gap-2">
+          <i class="fa-solid fa-plus"></i> Novo Registro
+        </h2>
+        <label class="flex items-center gap-1.5 cursor-pointer text-xs text-gray-300 bg-gray-950 px-3 py-1.5 rounded-lg border border-gray-800 hover:border-yellow-500/50 transition">
+          <input type="checkbox" id="itemFavorite" class="accent-yellow-400 w-3.5 h-3.5" />
+          <i class="fa-solid fa-star text-yellow-400"></i> Favorito
+        </label>
+      </div>
+
+      <!-- Seletor de Categoria -->
+      <div id="mediaTypeSelectorBox" class="mb-6">
+        <label class="block text-xs font-medium text-gray-400 mb-2">O que você deseja registrar?</label>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <button type="button" data-type="manga" onclick="setMediaType('manga')" class="media-type-btn py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition">
+            <i class="fa-solid fa-book"></i> Mangá / One-Shot
+          </button>
+          <button type="button" data-type="manhwa" onclick="setMediaType('manhwa')" class="media-type-btn py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition">
+            <i class="fa-solid fa-scroll"></i> Manhwa
+          </button>
+          <button type="button" onclick="MangaVault.toast('Cadastro de Séries será liberado em breve!', 'info')" class="py-2.5 px-3 rounded-xl border border-gray-800 bg-gray-950/60 text-gray-500 text-xs font-medium flex items-center justify-center gap-2 cursor-not-allowed">
+            <i class="fa-solid fa-tv"></i> Séries (Em breve)
+          </button>
+          <button type="button" onclick="MangaVault.toast('Cadastro de Links Gerais será liberado em breve!', 'info')" class="py-2.5 px-3 rounded-xl border border-gray-800 bg-gray-950/60 text-gray-500 text-xs font-medium flex items-center justify-center gap-2 cursor-not-allowed">
+            <i class="fa-solid fa-link"></i> Links (Em breve)
+          </button>
+        </div>
+      </div>
+
+      <form id="mediaForm" onsubmit="saveRecord(event)" class="space-y-5">
+        <input type="hidden" id="editId" value="" />
+        <input type="hidden" id="mediaType" value="manga" />
+
+        <!-- URL + Indicador de Extrator -->
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Link / URL Principal da Obra *</label>
+          <input type="url" id="itemUrl" required oninput="handleUrlInput()" placeholder="https://bakai.org/..." class="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-brand-500 text-gray-200" />
+          
+          <!-- Badge de Status do Extrator -->
+          <div id="extractorBadge" class="hidden mt-2 text-xs px-3 py-1.5 rounded-lg border flex items-center gap-2 w-fit"></div>
+        </div>
+
+        <!-- Bloco view-source -->
+        <div id="viewSourceContainer" class="hidden bg-gray-950/80 border border-gray-800/80 rounded-xl p-3.5 space-y-3">
+          <div>
+            <label class="block text-xs font-medium text-brand-400 mb-1">
+              <i class="fa-solid fa-code"></i> Copie este texto e cole na barra de endereços do navegador:
+            </label>
+            <div class="flex gap-2">
+              <input type="text" id="viewSourceText" readonly onclick="this.select()" class="w-full bg-gray-900 border border-gray-800 rounded-lg px-3 py-1.5 text-xs text-brand-300 font-mono select-all focus:outline-none focus:border-brand-500" />
+              <button type="button" id="copyVsBtn" onclick="copyViewSourceText()" class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-lg text-xs font-medium transition whitespace-nowrap flex items-center gap-1">
+                <i class="fa-solid fa-clone"></i> Copiar
+              </button>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-gray-800/60">
+            <label class="block text-[11px] text-gray-400 mb-1">Cole o HTML copiado aqui (Opcional):</label>
+            <div class="flex gap-2">
+              <textarea id="htmlSourceCode" rows="2" placeholder="Cole aqui o código-fonte HTML para preencher Capa, Autor, Link do Autor e Tags..." class="w-full bg-gray-900 border border-gray-800 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:border-brand-500 text-gray-300"></textarea>
+              <button type="button" onclick="runHtmlExtraction()" class="px-3.5 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-xs font-medium transition whitespace-nowrap flex items-center gap-1">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Extrair Dados
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Campos Comuns -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Título Original *</label>
+            <input type="text" id="itemTitle" required oninput="checkSimilarTitles()" placeholder="Ex: Gishiki no Yoru ni" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-brand-500 text-gray-200" />
+          </div>
+
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Título Alternativo (PT-BR)</label>
+            <input type="text" id="itemAltTitle" oninput="checkSimilarTitles()" placeholder="Título traduzido ou alternativo (opcional)" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-brand-500 text-gray-200" />
+          </div>
+
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Autor / Artista</label>
+            <input type="text" id="itemAuthor" value="Login Necessário" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-brand-500 text-gray-200" />
+          </div>
+
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Link do Perfil do Autor (Opcional)</label>
+            <input type="url" id="itemAuthorUrl" placeholder="https://bakai.org/tags/autor/" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-brand-500 text-gray-200" />
+          </div>
+
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Nome do Site / Fonte</label>
+            <input type="text" id="itemSource" placeholder="Ex: bakai.org" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-brand-500 text-gray-200" />
+          </div>
+
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Status de Leitura</label>
+            <select id="itemStatus" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-brand-500 text-gray-200">
+              <option value="Lido">Lido</option>
+              <option value="Quero Ler">Quero Ler</option>
+              <option value="Lendo">Lendo</option>
+              <option value="Pausado">Pausado</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">URL da Imagem de Capa (Opcional)</label>
+            <input type="url" id="itemCover" placeholder="https://..." class="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-brand-500 text-gray-200" />
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block text-xs text-gray-400 mb-1">Tags / Gêneros (separados por vírgula)</label>
+            <input type="text" id="itemTags" placeholder="Aventura, Fantasia, Terror" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-brand-500 text-gray-200" />
+          </div>
+        </div>
+
+        <!-- Alerta Inteligente de Obra Semelhante (Não bloqueia, oferece atalhos) -->
+        <div id="similarWarningBox" class="hidden bg-amber-950/40 border border-amber-700/70 rounded-xl p-3.5 space-y-2"></div>
+
+        <!-- SEÇÃO ESPECÍFICA DE MANGÁ: Volumes / Links Individuais -->
+        <div id="mangaSpecificSection" class="bg-gray-950/70 border border-gray-800 rounded-xl p-4 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-semibold text-purple-300 uppercase tracking-wider flex items-center gap-1.5">
+                <i class="fa-solid fa-layer-group"></i> Volumes / Links Individuais (Opcional)
+              </h3>
+              <p class="text-[11px] text-gray-400 mt-0.5">Adicione links separados caso este mangá tenha continuações em páginas diferentes.</p>
+            </div>
+            <button type="button" onclick="addVolumeRow()" class="px-3 py-1.5 bg-purple-950 hover:bg-purple-900 text-purple-200 border border-purple-700/60 rounded-lg text-xs font-medium transition flex items-center gap-1.5 w-fit">
+              <i class="fa-solid fa-plus"></i> Adicionar Volume
+            </button>
+          </div>
+          <div id="volumesContainer" class="space-y-2"></div>
+        </div>
+
+        <!-- SEÇÃO ESPECÍFICA DE MANHWA: Onde Parei + Capítulos Favoritos -->
+        <div id="manhwaSpecificSection" class="hidden bg-gray-950/70 border border-gray-800 rounded-xl p-4 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-emerald-300 uppercase tracking-wider mb-1">
+              <i class="fa-solid fa-bookmark"></i> Onde Parei (Progresso Manual)
+            </label>
+            <input type="text" id="manhwaLastChapter" placeholder="Ex: Cap. 84" class="w-full sm:w-64 bg-gray-900 border border-gray-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500 text-gray-200" />
+          </div>
+
+          <div class="pt-3 border-t border-gray-800/80 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="text-xs font-semibold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <i class="fa-solid fa-star"></i> Capítulos Favoritos / Cenas Marcantes
+                </h3>
+                <p class="text-[11px] text-gray-400 mt-0.5">Guarde capítulos específicos com o motivo pelo qual marcaram a história.</p>
+              </div>
+              <button type="button" onclick="addFavChapterRow()" class="px-3 py-1.5 bg-amber-950/80 hover:bg-amber-900 text-amber-200 border border-amber-700/60 rounded-lg text-xs font-medium transition flex items-center gap-1.5 w-fit">
+                <i class="fa-solid fa-plus"></i> Adicionar Capítulo Favorito
+              </button>
+            </div>
+            <div id="favChaptersContainer" class="space-y-2.5"></div>
+          </div>
+        </div>
+
+        <!-- Sinopse -->
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Sinopse / Anotações</label>
+          <textarea id="itemSynopsis" rows="3" placeholder="Resumo ou observações pessoais sobre a obra..." class="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-brand-500 text-gray-200"></textarea>
+        </div>
+
+        <!-- Botões Finais -->
+        <div class="flex flex-wrap gap-2 justify-end pt-2 border-t border-gray-800">
+          <a id="cancelLink" href="index.html" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg text-sm transition">
+            Voltar à Biblioteca
+          </a>
+          <button type="submit" id="saveBtn" class="px-5 py-2 bg-brand-600 hover:bg-brand-700 text-white font-medium rounded-lg text-sm transition flex items-center gap-2">
+            <i class="fa-solid fa-bookmark"></i> Salvar na Biblioteca
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <script src="extratores.js"></script>
+  <script src="app.js"></script>
+  <script>
+    let isQueueMode = false;
+    let skippedIds = new Set();
+
+    function setMediaType(type, keepStatus = false) {
+      document.getElementById('mediaType').value = type;
+
+      document.querySelectorAll('.media-type-btn').forEach(btn => {
+        const active = btn.dataset.type === type;
+        btn.className = active
+          ? 'media-type-btn py-2.5 px-3 rounded-xl border border-brand-500 bg-brand-950/60 text-brand-200 text-xs font-semibold flex items-center justify-center gap-2 transition'
+          : 'media-type-btn py-2.5 px-3 rounded-xl border border-gray-800 bg-gray-950 text-gray-400 hover:text-gray-200 text-xs font-semibold flex items-center justify-center gap-2 transition';
+      });
+
+      const isManhwa = type === 'manhwa';
+      document.getElementById('mangaSpecificSection').classList.toggle('hidden', isManhwa);
+      document.getElementById('manhwaSpecificSection').classList.toggle('hidden', !isManhwa);
+
+      const backHref = isManhwa ? 'manhwas.html' : 'index.html';
+      document.getElementById('cancelLink').setAttribute('href', backHref);
+      document.getElementById('exitQueueLink').setAttribute('href', backHref);
+
+      if (!keepStatus && !document.getElementById('editId').value) {
+        document.getElementById('itemStatus').value = isManhwa ? 'Lendo' : 'Lido';
+      }
+
+      checkSimilarTitles();
+    }
+
+    // Linhas dinâmicas de Volumes (Mangá)
+    function addVolumeRow(label = '', url = '') {
+      const container = document.getElementById('volumesContainer');
+      const nextNum = container.children.length + 2;
+      const defaultLabel = label || `Vol. ${nextNum}`;
+
+      const row = document.createElement('div');
+      row.className = 'volume-row flex flex-col sm:flex-row gap-2 bg-gray-900 p-2.5 rounded-lg border border-gray-800';
+      row.innerHTML = `
+        <input type="text" placeholder="Ex: Vol. 2" value="${defaultLabel}" class="vol-label sm:w-36 bg-gray-950 border border-gray-800 rounded px-2.5 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-brand-500" />
+        <input type="url" placeholder="https://site.com/obra-vol-2/" value="${url}" class="vol-url flex-1 bg-gray-950 border border-gray-800 rounded px-2.5 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-brand-500" />
+        <button type="button" onclick="this.parentElement.remove()" title="Remover volume" class="px-2.5 py-1.5 bg-gray-800 hover:bg-red-950/70 text-gray-400 hover:text-red-300 rounded text-xs transition self-end sm:self-auto">
+          <i class="fa-solid fa-trash"></i>
+        </button>
+      `;
+      container.appendChild(row);
+    }
+
+    // Linhas dinâmicas de Capítulos Favoritos (Manhwa)
+    function addFavChapterRow(chapter = '', note = '', url = '') {
+      const container = document.getElementById('favChaptersContainer');
+      const row = document.createElement('div');
+      row.className = 'fav-chap-row bg-gray-900 p-3 rounded-lg border border-gray-800 space-y-2';
+      row.innerHTML = `
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input type="text" placeholder="Ex: Cap. 42" value="${chapter}" class="fc-chapter sm:w-32 bg-gray-950 border border-gray-800 rounded px-2.5 py-1.5 text-xs text-amber-200 focus:outline-none focus:border-amber-500" />
+          <input type="url" placeholder="Link direto do capítulo (opcional)" value="${url}" class="fc-url flex-1 bg-gray-950 border border-gray-800 rounded px-2.5 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-amber-500" />
+          <button type="button" onclick="this.closest('.fav-chap-row').remove()" title="Remover" class="px-2.5 py-1.5 bg-gray-800 hover:bg-red-950/70 text-gray-400 hover:text-red-300 rounded text-xs transition self-end sm:self-auto">
+            <i class="fa-solid fa-trash"></i>
+          </button>
+        </div>
+        <input type="text" placeholder="Por que esse capítulo é favorito? (Ex: Luta épica, reviravolta...)" value="${note}" class="fc-note w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-amber-500" />
+      `;
+      container.appendChild(row);
+    }
+
+    // Ao digitar ou colar URL: preenche fonte, gera view-source e indica se há extrator dedicado
+    function handleUrlInput() {
+      const urlInput = document.getElementById('itemUrl').value.trim();
+      const container = document.getElementById('viewSourceContainer');
+      const viewSourceField = document.getElementById('viewSourceText');
+      const badge = document.getElementById('extractorBadge');
+
+      if (!urlInput) {
+        container.classList.add('hidden');
+        badge.classList.add('hidden');
+        return;
+      }
+
+      try {
+        const parsedUrl = new URL(urlInput);
+        const domain = parsedUrl.hostname.replace(/^www\./, '');
+
+        const sourceInput = document.getElementById('itemSource');
+        if (!sourceInput.value) sourceInput.value = domain;
+
+        const titleInput = document.getElementById('itemTitle');
+        if (!titleInput.value) {
+          const pathSegments = parsedUrl.pathname.split('/').filter(Boolean);
+          if (pathSegments.length > 0) {
+            const lastSegment = pathSegments[pathSegments.length - 1];
+            const cleanTitle = lastSegment
+              .replace(/-/g, ' ')
+              .replace(/r\d+/i, '')
+              .replace(/\b\w/g, l => l.toUpperCase())
+              .trim();
+            titleInput.value = cleanTitle;
+            checkSimilarTitles();
+          }
+        }
+
+        // Indicador visual do tipo de extrator
+        const customDomain = window.MangaVaultExtractors?.getDomainKey(urlInput);
+        if (customDomain) {
+          badge.className = 'mt-2 text-xs px-3 py-1.5 rounded-lg border border-emerald-700/60 bg-emerald-950/40 text-emerald-300 flex items-center gap-2 w-fit';
+          badge.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i> <span>Extrator dedicado ativo para <strong>${customDomain}</strong></span>`;
+        } else {
+          badge.className = 'mt-2 text-xs px-3 py-1.5 rounded-lg border border-gray-700 bg-gray-950 text-gray-300 flex items-center gap-2 w-fit';
+          badge.innerHTML = `<i class="fa-solid fa-circle-info text-brand-400"></i> <span>Site sem extrator dedicado — usará <strong>Extração Padrão (OpenGraph / JSON-LD)</strong></span>`;
+        }
+        badge.classList.remove('hidden');
+
+        viewSourceField.value = `view-source:${urlInput}`;
+        container.classList.remove('hidden');
+      } catch (e) {
+        container.classList.add('hidden');
+        badge.classList.add('hidden');
+      }
+    }
+
+    function copyViewSourceText() {
+      const field = document.getElementById('viewSourceText');
+      const btn = document.getElementById('copyVsBtn');
+      field.select();
+      navigator.clipboard.writeText(field.value);
+      btn.innerHTML = '<i class="fa-solid fa-check text-green-400"></i> Copiado!';
+      MangaVault.toast('Comando view-source copiado!', 'success');
+      setTimeout(() => {
+        btn.innerHTML = '<i class="fa-solid fa-clone"></i> Copiar';
+      }, 2000);
+    }
+
+    // Executa extração via extratores.js
+    function runHtmlExtraction() {
+      const rawHtml = document.getElementById('htmlSourceCode').value.trim();
+      const url = document.getElementById('itemUrl').value.trim();
+
+      if (!rawHtml) {
+        MangaVault.toast('Cole o código HTML no campo antes de extrair.', 'warning');
+        return;
+      }
+
+      const result = window.MangaVaultExtractors.extract(rawHtml, url);
+      const d = result.data;
+
+      if (d.titulo) document.getElementById('itemTitle').value = d.titulo;
+      if (d.autor) document.getElementById('itemAuthor').value = d.autor;
+      if (d.autorUrl) document.getElementById('itemAuthorUrl').value = d.autorUrl;
+      if (d.capa) document.getElementById('itemCover').value = d.capa;
+      if (d.sinopse) document.getElementById('itemSynopsis').value = d.sinopse;
+
+      if (d.tags && d.tags.length > 0) {
+        const currentTags = document.getElementById('itemTags').value;
+        const existingList = currentTags ? currentTags.split(',').map(t => t.trim()).filter(Boolean) : [];
+        const merged = Array.from(new Set([...existingList, ...d.tags])).filter(Boolean);
+        document.getElementById('itemTags').value = merged.join(', ');
+      }
+
+      checkSimilarTitles();
+
+      if (result.usedCustom) {
+        MangaVault.toast(`Dados extraídos com a regra dedicada (${result.domainKey})!`, 'success');
+      } else {
+        MangaVault.toast('Dados extraídos com o extrator padrão!', 'info');
+      }
+    }
+
+    // Detector de obras semelhantes (não bloqueia, oferece atalho para anexar volume)
+    function checkSimilarTitles() {
+      const title = document.getElementById('itemTitle').value.trim();
+      const altTitle = document.getElementById('itemAltTitle').value.trim();
+      const type = document.getElementById('mediaType').value;
+      const editId = document.getElementById('editId').value;
+      const box = document.getElementById('similarWarningBox');
+
+      const matches = [
+        ...MangaVault.findSimilarItems(title, type, editId),
+        ...MangaVault.findSimilarItems(altTitle, type, editId)
+      ];
+
+      // Remove duplicados por ID
+      const uniqueMatches = Array.from(new Map(matches.map(m => [m.id, m])).values());
+
+      if (uniqueMatches.length === 0) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+
+      const target = uniqueMatches[0];
+      const targetPage = type === 'manhwa' ? 'manhwas.html' : 'index.html';
+
+      box.innerHTML = `
+        <div class="flex items-start gap-2.5 text-xs text-amber-200">
+          <i class="fa-solid fa-triangle-exclamation text-amber-400 mt-0.5"></i>
+          <div class="flex-1">
+            <p>Encontramos uma obra parecida já cadastrada: <strong class="text-white">${target.title}</strong></p>
+            <p class="text-[11px] text-amber-300/80 mt-0.5">Você pode continuar este cadastro normalmente ou anexar este link dentro da obra existente:</p>
+            <div class="flex flex-wrap gap-2 mt-2">
+              ${type === 'manga' ? `
+                <button type="button" onclick="attachAsNewVolume('${target.id}')" class="px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-[11px] font-medium transition flex items-center gap-1">
+                  <i class="fa-solid fa-plus"></i> Anexar este link como novo volume nela
+                </button>
+              ` : ''}
+              <a href="${targetPage}?open=${target.id}" class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-lg text-[11px] transition flex items-center gap-1">
+                <i class="fa-solid fa-eye"></i> Ver obra na biblioteca
+              </a>
+            </div>
+          </div>
+        </div>
+      `;
+      box.classList.remove('hidden');
+    }
+
+    // Anexa a URL atual diretamente como novo volume numa obra já existente
+    function attachAsNewVolume(targetId) {
+      const url = document.getElementById('itemUrl').value.trim();
+      const typedTitle = document.getElementById('itemTitle').value.trim();
+
+      if (!url) {
+        MangaVault.toast('Preencha o Link / URL antes de anexar como volume.', 'warning');
+        return;
+      }
+
+      const store = MangaVault.loadStore();
+      const target = store.data.mangas.find(m => m.id === targetId);
+      if (!target) return;
+
+      const volMatch = typedTitle.match(/(?:vol\.?|volume|cap\.?|part|parte)\s*\d+/i);
+      const label = volMatch ? volMatch[0] : `Vol. ${(target.volumes?.length || 0) + 2}`;
+
+      target.volumes = target.volumes || [];
+      target.volumes.push({ label, url });
+      MangaVault.saveStore(store);
+
+      MangaVault.toast(`Link anexado como "${label}" em ${target.title}!`, 'success');
+      setTimeout(() => {
+        window.location.href = `index.html?open=${target.id}`;
+      }, 700);
+    }
+
+    function saveRecord(event) {
+      event.preventDefault();
+
+      const type = document.getElementById('mediaType').value;
+      const editId = document.getElementById('editId').value;
+      const url = document.getElementById('itemUrl').value.trim();
+      const title = document.getElementById('itemTitle').value.trim();
+      const altTitle = document.getElementById('itemAltTitle').value.trim();
+      const author = document.getElementById('itemAuthor').value.trim() || 'Login Necessário';
+      const authorUrl = document.getElementById('itemAuthorUrl').value.trim();
+      const source = document.getElementById('itemSource').value.trim();
+      const status = document.getElementById('itemStatus').value;
+      const cover = document.getElementById('itemCover').value.trim();
+      const synopsis = document.getElementById('itemSynopsis').value.trim();
+      const favorite = document.getElementById('itemFavorite').checked;
+      const tagsInput = document.getElementById('itemTags').value.trim();
+
+      let tags = tagsInput ? tagsInput.split(',').map(t => t.trim()).filter(Boolean) : [];
+      if (source && !tags.includes(source)) {
+        tags.unshift(source);
+      }
+
+      const store = MangaVault.loadStore();
+      const list = type === 'manhwa' ? store.data.manhwas : store.data.mangas;
+
+      if (!editId) {
+        const duplicateUrl = list.some(item => item.url.toLowerCase() === url.toLowerCase());
+        if (duplicateUrl) {
+          MangaVault.toast('Este exato link já está cadastrado nesta biblioteca!', 'warning');
+          return;
+        }
+      }
+
+      if (type === 'manhwa') {
+        const lastChapter = document.getElementById('manhwaLastChapter').value.trim();
+        const favoriteChapters = [];
+        document.querySelectorAll('.fav-chap-row').forEach(row => {
+          const chapter = row.querySelector('.fc-chapter')?.value.trim();
+          const note = row.querySelector('.fc-note')?.value.trim();
+          const fcUrl = row.querySelector('.fc-url')?.value.trim();
+          if (chapter || note) {
+            favoriteChapters.push({ chapter, note, url: fcUrl });
+          }
+        });
+
+        const record = MangaVault.normalizeManhwa({
+          id: editId || undefined,
+          url, title, altTitle, author, authorUrl, source, status, cover, synopsis, tags, favorite,
+          lastChapter, favoriteChapters
+        });
+
+        if (editId) {
+          const idx = store.data.manhwas.findIndex(m => m.id === editId);
+          if (idx !== -1) store.data.manhwas[idx] = record;
+        } else {
+          store.data.manhwas.unshift(record);
+        }
+      } else {
+        const volumes = [];
+        document.querySelectorAll('.volume-row').forEach(row => {
+          const label = row.querySelector('.vol-label')?.value.trim();
+          const volUrl = row.querySelector('.vol-url')?.value.trim();
+          if (volUrl) {
+            volumes.push({ label: label || 'Volume', url: volUrl });
+          }
+        });
+
+        const record = MangaVault.normalizeManga({
+          id: editId || undefined,
+          url, title, altTitle, author, authorUrl, source, status, cover, synopsis, tags, favorite,
+          volumes
+        });
+
+        if (editId) {
+          const idx = store.data.mangas.findIndex(m => m.id === editId);
+          if (idx !== -1) store.data.mangas[idx] = record;
+        } else {
+          store.data.mangas.unshift(record);
+        }
+      }
+
+      MangaVault.saveStore(store);
+      MangaVault.toast(editId ? 'Alterações salvas!' : 'Cadastrado com sucesso!', 'success');
+
+      if (isQueueMode) {
+        loadNextInQueue();
+      } else {
+        setTimeout(() => {
+          window.location.href = type === 'manhwa' ? 'manhwas.html' : 'index.html';
+        }, 500);
+      }
+    }
+
+    function loadItemForEdit(id, type) {
+      const store = MangaVault.loadStore();
+      const list = type === 'manhwa' ? store.data.manhwas : store.data.mangas;
+      const item = list.find(i => i.id === id);
+      if (!item) return;
+
+      setMediaType(type, true);
+      document.getElementById('mediaTypeSelectorBox').classList.add('hidden');
+      document.getElementById('editId').value = item.id;
+      document.getElementById('itemUrl').value = item.url;
+      document.getElementById('itemTitle').value = item.title;
+      document.getElementById('itemAltTitle').value = item.altTitle || '';
+      document.getElementById('itemAuthor').value = item.author || 'Login Necessário';
+      document.getElementById('itemAuthorUrl').value = item.authorUrl || '';
+      document.getElementById('itemSource').value = item.source || '';
+      document.getElementById('itemStatus').value = item.status;
+      document.getElementById('itemCover').value = item.cover || '';
+      document.getElementById('itemSynopsis').value = item.synopsis || '';
+      document.getElementById('itemTags').value = item.tags ? item.tags.join(', ') : '';
+      document.getElementById('itemFavorite').checked = !!item.favorite;
+      document.getElementById('htmlSourceCode').value = '';
+
+      document.getElementById('volumesContainer').innerHTML = '';
+      document.getElementById('favChaptersContainer').innerHTML = '';
+
+      if (type === 'manhwa') {
+        document.getElementById('manhwaLastChapter').value = item.lastChapter || '';
+        (item.favoriteChapters || []).forEach(fc => addFavChapterRow(fc.chapter, fc.note, fc.url));
+      } else {
+        (item.volumes || []).forEach(v => addVolumeRow(v.label, v.url));
+      }
+
+      handleUrlInput();
+
+      document.getElementById('formTitle').innerHTML = `<i class="fa-solid fa-pen"></i> Editar ${type === 'manhwa' ? 'Manhwa' : 'Mangá'}`;
+      document.getElementById('saveBtn').innerHTML = isQueueMode
+        ? '<i class="fa-solid fa-forward"></i> Salvar & Próximo'
+        : '<i class="fa-solid fa-check"></i> Salvar Alterações';
+    }
+
+    function skipQueueItem() {
+      const currentId = document.getElementById('editId').value;
+      if (currentId) skippedIds.add(currentId);
+      loadNextInQueue();
+    }
+
+    function loadNextInQueue() {
+      const type = document.getElementById('mediaType').value;
+      const store = MangaVault.loadStore();
+      const list = type === 'manhwa' ? store.data.manhwas : store.data.mangas;
+      const next = list.find(item => MangaVault.isItemPending(item) && !skippedIds.has(item.id));
+
+      if (!next) {
+        MangaVault.toast('Fila rápida concluída!', 'success');
+        setTimeout(() => {
+          window.location.href = type === 'manhwa' ? 'manhwas.html' : 'index.html';
+        }, 600);
+        return;
+      }
+
+      loadItemForEdit(next.id, type);
+    }
+
+    // Inicialização baseada nos parâmetros da URL
+    (function initPage() {
+      const params = new URLSearchParams(window.location.search);
+      const type = params.get('type') === 'manhwa' ? 'manhwa' : 'manga';
+      const editId = params.get('edit');
+      const queue = params.get('queue') === '1';
+
+      setMediaType(type);
+
+      if (queue) {
+        isQueueMode = true;
+        document.getElementById('queueBanner').classList.remove('hidden');
+        loadNextInQueue();
+      } else if (editId) {
+        loadItemForEdit(editId, type);
+      }
+    })();
+  </script>
+</body>
+</html>
