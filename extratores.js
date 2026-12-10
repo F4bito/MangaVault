@@ -250,6 +250,47 @@ window.MangaVaultExtractors = {
   },
 
   // ==========================================================================
+  // GERADORES DE LINK DE CAPÍTULO POR DOMÍNIO
+  // ==========================================================================
+  chapterUrlBuilders: {
+    'hentaiteca.net': function (obraUrl, chapterInput) {
+      if (!obraUrl || !chapterInput) return '';
+      try {
+        const parsed = new URL(obraUrl.trim());
+        // Garante que pega até /obra/[slug]/ mesmo que o usuário tenha colado o link de um capítulo
+        const match = parsed.pathname.match(/(\/obra\/[^\/]+)/i);
+        const basePath = match ? match[1] : parsed.pathname.replace(/\/+$/, '');
+
+        // Extrai número do capítulo (ex: "Cap. 36.5", "Capítulo 12", "36.5" -> "36-5", "12")
+        const cleanChap = String(chapterInput)
+          .trim()
+          .replace(/^(?:cap\.?|cap[íi]tulo|chapter|ch\.?)\s*/i, '')
+          .replace(/[^\d.,-]/g, '')
+          .replace(/[.,]/g, '-')
+          .replace(/-+/g, '-')
+          .replace(/^-|-$/g, '');
+
+        if (!cleanChap) return '';
+        return `${parsed.origin}${basePath}/capitulo-${cleanChap}/`;
+      } catch (e) {
+        return '';
+      }
+    }
+  },
+
+  buildChapterUrl(obraUrl, chapterInput) {
+    const domainKey = this.getDomainKey(obraUrl);
+    if (!domainKey || typeof this.chapterUrlBuilders?.[domainKey] !== 'function') {
+      return '';
+    }
+    try {
+      return this.chapterUrlBuilders[domainKey](obraUrl, chapterInput) || '';
+    } catch (e) {
+      return '';
+    }
+  },
+
+  // ==========================================================================
   // EXTRATOR PADRÃO (Fallback via JSON-LD e OpenGraph)
   // ==========================================================================
   defaultExtractor(doc, baseUrl) {
